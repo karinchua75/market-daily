@@ -1,0 +1,44 @@
+name: Daily Market Report
+
+on:
+  schedule:
+    # 8:00 AM Singapore Time (SGT) = 00:00 UTC
+    - cron: '0 0 * * 1-5'   # Monday–Friday only
+
+  workflow_dispatch:          # Also allows manual "Run" from GitHub UI
+
+jobs:
+  generate-report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install anthropic requests
+
+      - name: Generate market report
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python generate_report.py
+
+      - name: Send report by email
+        env:
+          GMAIL_USER:     ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASS: ${{ secrets.GMAIL_APP_PASS }}
+          RECIPIENT_EMAIL: ${{ secrets.RECIPIENT_EMAIL }}
+        run: python send_email.py
+
+      - name: Upload report as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: market-daily-${{ env.REPORT_DATE }}
+          path: report.html
+          retention-days: 30
